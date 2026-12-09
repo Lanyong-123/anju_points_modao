@@ -7,7 +7,7 @@ const menuTree = document.getElementById("menuTree");
 const workTabs = document.getElementById("workTabs");
 const frame = document.getElementById("pageFrame");
 const pageTitle = document.getElementById("pageTitle");
-const BUILD_VERSION = "20261126-1";
+const BUILD_VERSION = "20261209-1";
 
 function versionedUrl(url) {
   const separator = url.includes("?") ? "&" : "?";
@@ -84,7 +84,7 @@ const DEFAULT_MENU = [
     children: [
       { title: "客户标签管理", url: "files/cdp-tags.html" },
       { title: "标签使用报表", url: "files/cdp-tag-usage-report.html" },
-      { title: "人群管理", url: "files/cdp-profile.html" },
+      { title: "用户分群管理", url: "files/cdp-profile.html" },
       { title: "客户画像", url: "files/cdp-customer-insight.html" },
       { title: "数据API管理", url: "files/cdp-api-management.html" },
       { title: "开发者中心", url: "files/cdp-developer-center.html" },
