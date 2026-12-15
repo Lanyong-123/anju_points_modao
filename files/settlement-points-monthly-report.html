@@ -41,12 +41,42 @@
     .report-context strong { color: var(--ink); }
     .drill-link { display: inline-flex; align-items: center; gap: 5px; }
     .drill-link::after { content: "›"; font-size: 16px; line-height: 1; }
+    .batch-link, .batch-eye { padding: 0; border: 0; background: transparent; }
+    .batch-link { text-decoration: underline; }
+    .batch-dialog {
+      width: min(1180px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
+      padding: 0; border: 0; border-radius: 4px; background: #fff; color: #262626;
+    }
+    .batch-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+    .batch-dialog .panel-hd { padding: 12px 14px 10px 16px; border-color: #d8d8d8; }
+    .batch-dialog .panel-hd h3 { color: inherit; font-size: 16px; }
+    .batch-dialog .panel-bd { padding: 18px 16px 16px; }
+    .batch-meta {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin-bottom: 14px; font-size: 14px;
+    }
+    .batch-meta span { color: #767676; }
+    .batch-scroll { max-height: min(372px, 48vh); overflow: auto; border-bottom: 1px solid #e3e3e3; }
+    .batch-scroll table { min-width: 1190px; font-size: 14px; }
+    .batch-scroll th, .batch-scroll td { padding: 12px 8px; border-color: #e3e3e3; }
+    .batch-scroll th { position: sticky; top: 0; z-index: 1; background: #f3f6f8; color: inherit; font-size: 13px; }
+    .batch-code { display: block; width: 132px; overflow: hidden; text-overflow: ellipsis; }
+    .batch-member { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .batch-eye { display: grid; place-items: center; width: 22px; height: 20px; color: var(--brand); cursor: pointer; }
+    .batch-eye svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .batch-eye[aria-pressed="true"] .eye-slash { display: none; }
+    .batch-dialog .pagination { padding-top: 24px; color: inherit; }
+    .batch-dialog .pagination :disabled { background: #f3f3f3; border-color: #d8d8d8; color: #999; }
+    .batch-dialog .pagination select { padding-inline: 6px; }
+    .batch-jump { display: inline-flex; align-items: center; gap: 8px; }
+    @media (max-width: 620px) {
+      .batch-meta { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="page">
     <div class="filter" style="grid-template-columns: repeat(3, minmax(0, 1fr)) auto;">
-      <div class="field"><label>月结月份</label><input value="2026-05"></div>
+      <div class="field"><label for="settlementMonth">月结月份</label><input id="settlementMonth" type="month" value="2026-11"></div>
       <div class="field"><label>统计目标</label><select id="statisticsTarget"><option value="org" selected>发放组织</option><option value="project">发放项目</option></select></div>
       <div class="field dimension-field" id="orgFilter"><label>发放组织</label>
         <div class="org-tree-select" data-org-tree data-tree-type="org" data-org-all="全部组织" data-org-default="全部组织">
@@ -70,6 +100,34 @@
       <div class="pagination"><span id="totalCount">共 0 条</span><span>每页</span><select><option selected>20 条</option></select><button class="page-btn active">1</button></div>
     </div></div>
   </div>
+  <dialog class="batch-dialog" id="batchDialog" aria-labelledby="batchTitle">
+    <form method="dialog" class="panel-hd">
+      <h3 id="batchTitle">月结批次详情</h3>
+      <button class="btn" autofocus>关闭</button>
+    </form>
+    <div class="panel-bd">
+      <div class="batch-meta">
+        <div><span>月结区间：</span><output id="batchPeriod"></output></div>
+        <div><span>积分类型：</span>消费积分</div>
+        <div><span>统计范围：</span><output id="batchScope"></output></div>
+      </div>
+      <div class="batch-scroll" tabindex="0" role="region" aria-label="月结批次详情表">
+        <table>
+          <thead><tr><th>来源凭证号</th><th>会员ID</th><th id="batchMemberHeading">会员名称</th><th>业务类型</th><th>本月兑分</th><th>本月成本金额（元）</th><th>过期清零</th><th>发放组织</th><th>发放项目</th></tr></thead>
+          <tbody id="batchDetailRows"></tbody>
+        </table>
+      </div>
+      <div class="pagination" aria-label="月结批次详情分页">
+        <span>总记录：<output id="batchDetailCount"></output></span>
+        <button class="page-btn" type="button" disabled>上一页</button>
+        <span class="page-btn active" aria-current="page">1</span>
+        <button class="page-btn" type="button" disabled>下一页</button>
+        <select aria-label="每页条数"><option>10 条/页</option></select>
+        <span>共 1 页</span>
+        <span class="batch-jump">跳至<input value="1" aria-label="跳至页码" disabled>页</span>
+      </div>
+    </div>
+  </dialog>
   <script>
     const projectTreeData = [{
       name: "广东省",
@@ -99,7 +157,9 @@
     ];
     const orgExpandedKeys = ["商业板块", "住宅板块", "物业板块", "集团职能"];
 
+    const novemberBatch = { batch: "MTH202611001", month: "2026-11", closeDay: 29, name: "商业板块", exchange: "0", cost: "¥0.00", expired: "510,903" };
     const orgReportData = [
+      novemberBatch,
       { batch: "MTH202605001", month: "2026-05", name: "住宅板块", exchange: "12,420,000", cost: "¥124,200.00", expired: "3,286,430", children: [
         { batch: "MTH202605001-01", month: "2026-05", name: "营销管理部", exchange: "5,420,000", cost: "¥54,200.00", expired: "1,486,430" },
         { batch: "MTH202605001-02", month: "2026-05", name: "客户服务部", exchange: "4,000,000", cost: "¥40,000.00", expired: "1,000,000" },
@@ -117,10 +177,12 @@
       ] }
     ];
     const projectReportData = [
+      { ...novemberBatch, name: "高新安荟邻" },
       { batch: "MTH202605001", month: "2026-05", name: "高新花园", exchange: "12,420,000", cost: "¥124,200.00", expired: "3,286,430" },
       { batch: "MTH202605002", month: "2026-05", name: "高新安荟邻", exchange: "1,260,000", cost: "¥12,600.00", expired: "320,000" },
       { batch: "MTH202604001", month: "2026-04", name: "宝安人才园", exchange: "10,260,000", cost: "¥102,600.00", expired: "930,000" }
     ];
+    const monthInput = document.getElementById("settlementMonth");
     const targetSelect = document.getElementById("statisticsTarget");
     const orgFilter = document.getElementById("orgFilter");
     const projectFilter = document.getElementById("projectFilter");
@@ -128,7 +190,65 @@
     const reportContext = document.getElementById("reportContext");
     const reportRows = document.getElementById("reportRows");
     const totalCount = document.getElementById("totalCount");
+    const batchDialog = document.getElementById("batchDialog");
+    const batchRows = document.getElementById("batchDetailRows");
+    const memberHeading = document.getElementById("batchMemberHeading");
+    const sampleMembers = [
+      { name: "吴晓彤", masked: "吴**", id: "Md7735f2836ff4…" },
+      { name: "陈小宁", masked: "陈**", id: "Mc913cdad1835…" },
+      { name: "肖宁", masked: "肖*", id: "Ma093bab00d3…" }
+    ];
+    const novemberEntries = [
+      { voucher: "TXN1795363200369589916", member: 0, expired: 163 },
+      { voucher: "TXN1795276800277688708", member: 0, expired: 94 },
+      { voucher: "TXN1795190400192157458", member: 1, expired: 390 },
+      { voucher: "TXN1795103999959090625", member: 0, expired: 122 },
+      { voucher: "TXN1795104000346599041", member: 2, expired: 509876 },
+      { voucher: "TXN1795017600639979083", member: 1, expired: 2 },
+      { voucher: "TXN1795017601016549125", member: 0, expired: 256 }
+    ];
     let drillPath = [];
+    let appliedMonth = monthInput.value;
+    let visibleBatches = [];
+
+    function nameButton(member, label) {
+      return `<button type="button" class="batch-eye" data-member="${member}" aria-label="${label}" title="${label}" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12c2.3-4 5.6-6 10-6s7.7 2 10 6c-2.3 4-5.6 6-10 6s-7.7-2-10-6Z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M3 21 21 3" class="eye-slash"></path>
+        </svg>
+      </button>`;
+    }
+
+    function openBatchDetails(batch) {
+      const [year, month] = batch.month.split("-").map(Number);
+      const lastDay = batch.closeDay ?? new Date(Date.UTC(year, month, 0)).getUTCDate();
+      document.getElementById("batchPeriod").value = `${batch.month}-01 至 ${batch.month}-${lastDay}`;
+      document.getElementById("batchScope").value = batch.name;
+      const isOrg = targetSelect.value === "org";
+      const isNovemberSample = batch.batch === novemberBatch.batch;
+      const org = isNovemberSample ? "高新安荟邻" : isOrg ? batch.name : "商业板块";
+      const project = isOrg ? "高新安荟邻" : batch.name;
+      const entries = isNovemberSample ? novemberEntries.map(entry => ({
+        ...entry, business: "过期清零", exchange: "0", cost: "0.00", expired: entry.expired.toLocaleString("zh-CN")
+      })) : [
+        { voucher: `DEMO-${batch.batch}-01`, member: 0, business: "兑分", exchange: batch.exchange, cost: batch.cost.replace("¥", ""), expired: "0" },
+        { voucher: `DEMO-${batch.batch}-02`, member: 1, business: "过期清零", exchange: "0", cost: "0.00", expired: batch.expired }
+      ];
+      batchRows.innerHTML = entries.map(({ voucher, member, business, exchange, cost, expired }) => {
+        const { id, masked } = sampleMembers[member];
+        return `<tr>
+          <td>${voucher}</td><td><span class="batch-code">${id}</span></td>
+          <td><div class="batch-member"><span>${masked}</span>${nameButton(member, "查看会员名称")}</div></td>
+          <td>${business}</td><td>${exchange}</td><td>${cost}</td><td>${expired}</td><td>${org}</td><td>${project}</td>
+        </tr>`;
+      }).join("");
+      document.getElementById("batchDetailCount").value = entries.length;
+      memberHeading.querySelector("button").setAttribute("aria-pressed", "false");
+      batchDialog.showModal();
+      batchDialog.querySelector(".batch-scroll").scrollTo(0, 0);
+    }
 
     function renderReport() {
       const isOrg = targetSelect.value === "org";
@@ -140,12 +260,13 @@
       }
       dimensionHeader.textContent = dimensionName;
       reportContext.innerHTML = `<strong>当前统计维度：</strong>${dimensionName}<span style="margin:0 10px;color:#b7c7d4">|</span><strong>统计层级：</strong>${isOrg ? `<a class="link" href="#" data-drill-home>全部发放组织</a>${drillPath.map(name => ` / <span>${name}</span>`).join("")}` : "发放项目"}`;
-      reportRows.innerHTML = rows.map(item => {
+      visibleBatches = rows.filter(item => item.month === appliedMonth);
+      reportRows.innerHTML = visibleBatches.map(item => {
         const canDrill = isOrg && Array.isArray(item.children) && item.children.length;
         const dimension = canDrill ? `<a class="link drill-link" href="#" data-drill-name="${item.name}">${item.name}</a>` : item.name;
-        return `<tr><td>${dimension}</td><td>${item.exchange}</td><td>${item.cost}</td><td>${item.expired}</td><td><a class="link" href="points-detail.html">详情</a></td></tr>`;
-      }).join("");
-      totalCount.textContent = `共 ${rows.length} 条`;
+        return `<tr><td>${dimension}</td><td>${item.exchange}</td><td>${item.cost}</td><td>${item.expired}</td><td><button class="link batch-link" type="button" data-batch="${item.batch}">详情</button></td></tr>`;
+      }).join("") || '<tr><td colspan="5">暂无月结记录</td></tr>';
+      totalCount.textContent = `共 ${visibleBatches.length} 条`;
     }
 
     function syncTarget() {
@@ -210,15 +331,36 @@
     });
     targetSelect.addEventListener("change", syncTarget);
     document.getElementById("searchButton").addEventListener("click", () => {
+      appliedMonth = monthInput.value || monthInput.defaultValue;
       drillPath = [];
       renderReport();
     });
     reportRows.addEventListener("click", event => {
+      const detail = event.target.closest("[data-batch]");
+      if (detail) {
+        openBatchDetails(visibleBatches.find(batch => batch.batch === detail.dataset.batch));
+        return;
+      }
       const drillLink = event.target.closest("[data-drill-name]");
       if (!drillLink) return;
       event.preventDefault();
       drillPath = [drillLink.dataset.drillName];
       renderReport();
+    });
+    memberHeading.innerHTML = `<div class="batch-member"><span>会员名称</span>${nameButton("all", "批量查看会员名称")}</div>`;
+    batchDialog.addEventListener("click", event => {
+      const button = event.target.closest("[data-member]");
+      if (!button) return;
+      const show = button.getAttribute("aria-pressed") === "false";
+      const allButtons = [...batchRows.querySelectorAll("[data-member]")];
+      const buttons = button.dataset.member === "all" ? allButtons : [button];
+      buttons.forEach(toggle => {
+        const { name, masked } = sampleMembers[toggle.dataset.member];
+        toggle.setAttribute("aria-pressed", String(show));
+        toggle.previousElementSibling.textContent = show ? name : masked;
+      });
+      memberHeading.querySelector("button").setAttribute("aria-pressed",
+        String(allButtons.every(toggle => toggle.getAttribute("aria-pressed") === "true")));
     });
     reportContext.addEventListener("click", event => {
       if (!event.target.closest("[data-drill-home]")) return;
