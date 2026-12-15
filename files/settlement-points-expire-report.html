@@ -41,6 +41,39 @@
     .report-context strong { color: var(--ink); }
     .drill-link { display: inline-flex; align-items: center; gap: 5px; }
     .drill-link::after { content: "›"; font-size: 16px; line-height: 1; }
+    .expiry-link, .expiry-eye { border: 0; padding: 0; background: transparent; }
+    .expiry-link { text-decoration: underline; }
+    .expiry-dialog {
+      width: min(1000px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
+      padding: 0; border: 0; border-radius: 4px; color: #262626; background: #fff;
+    }
+    .expiry-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+    .expiry-dialog .panel-hd { padding: 12px 14px 10px 16px; border-color: #d8d8d8; }
+    .expiry-dialog .panel-hd h3 { color: inherit; font-size: 16px; }
+    .expiry-dialog .panel-bd { padding: 18px 16px 16px; font-size: 14px; }
+    .expiry-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; margin-bottom: 12px; }
+    .expiry-meta span { color: #767676; }
+    .expiry-filter, .expiry-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .expiry-filter { margin-bottom: 12px; }
+    .expiry-dates { padding: 0 8px; border: 1px solid #d8d8d8; border-radius: 4px; }
+    .expiry-dates input { height: 32px; border: 0; color: inherit; background: transparent; }
+    .expiry-scroll { overflow: auto; max-height: min(396px, 48vh); border-bottom: 1px solid #e3e3e3; }
+    .expiry-scroll table { min-width: 1070px; font-size: 14px; }
+    .expiry-scroll td, .expiry-scroll th { padding: 12px 8px; border-color: #e3e3e3; }
+    .expiry-scroll th { position: sticky; top: 0; z-index: 1; background: #f3f6f8; color: inherit; font-size: 13px; }
+    .expiry-code { display: block; width: 150px; overflow: hidden; text-overflow: ellipsis; }
+    .expiry-member { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .expiry-eye { display: grid; place-items: center; width: 22px; height: 20px; color: var(--brand); cursor: pointer; }
+    .expiry-eye svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .expiry-eye[aria-pressed="true"] .eye-slash { display: none; }
+    .expiry-scroll .expiry-empty { text-align: center; color: var(--muted); }
+    .expiry-dialog .pagination { padding-top: 24px; color: inherit; }
+    .expiry-dialog .pagination :disabled { background: #f3f3f3; border-color: #d8d8d8; color: #999; cursor: not-allowed; }
+    .expiry-dialog .pagination select { padding-inline: 6px; }
+    .expiry-jump { display: inline-flex; align-items: center; gap: 8px; }
+    @media (max-width: 620px) {
+      .expiry-meta { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -72,6 +105,44 @@
       <div class="pagination"><span id="totalCount">共 0 条</span><span>每页</span><select><option selected>20 条</option></select><button class="page-btn active">1</button></div>
     </div></div>
   </div>
+  <dialog class="expiry-dialog" id="expiryDialog" aria-labelledby="expiryTitle">
+    <form method="dialog" class="panel-hd">
+      <h3 id="expiryTitle">过期积分统计详情</h3>
+      <button class="btn" autofocus>关闭</button>
+    </form>
+    <div class="panel-bd">
+      <div class="expiry-meta">
+        <div><span>统计范围：</span><output id="expiryScope"></output></div>
+        <div><span>积分类型：</span><output id="expiryType"></output></div>
+        <div><span>交易类型：</span>过期清零</div>
+      </div>
+      <form class="expiry-filter" id="expiryFilter">
+        <span id="expiryDateLabel">批次到期时间：</span>
+        <div class="expiry-dates" role="group" aria-labelledby="expiryDateLabel">
+          <input type="date" name="startDate" aria-label="开始日期">
+          <span aria-hidden="true">→</span>
+          <input type="date" name="endDate" aria-label="结束日期">
+        </div>
+        <button class="btn primary" type="submit">查询</button>
+        <button class="btn" type="reset">重置</button>
+      </form>
+      <div class="expiry-scroll" tabindex="0" role="region" aria-label="过期积分交易明细表">
+        <table>
+          <thead><tr><th>交易流水号</th><th>来源批次号</th><th>会员ID</th><th id="expiryMemberHeading">会员名称</th><th>积分类型</th><th>交易类型</th><th>过期积分</th><th>批次到期时间</th><th>交易时间</th></tr></thead>
+          <tbody id="expiryRows"></tbody>
+        </table>
+      </div>
+      <div class="pagination" aria-label="过期积分明细分页">
+        <span>总记录：<output id="expiryCount"></output></span>
+        <button class="page-btn" type="button" id="expiryPrev">上一页</button>
+        <span class="page-btn active" aria-current="page" id="expiryPage"></span>
+        <button class="page-btn" type="button" id="expiryNext">下一页</button>
+        <select id="expiryPageSize" aria-label="每页条数"><option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option></select>
+        <span>共 <output id="expiryPageCount"></output> 页</span>
+        <form class="expiry-jump" id="expiryJump">跳至<input type="number" min="1" required aria-label="跳至页码">页</form>
+      </div>
+    </div>
+  </dialog>
   <script>
     const projectTreeData = [{
       name: "广东省",
@@ -132,7 +203,26 @@
     const reportContext = document.getElementById("reportContext");
     const reportRows = document.getElementById("reportRows");
     const totalCount = document.getElementById("totalCount");
+    const expiryDialog = document.getElementById("expiryDialog");
+    const expiryFilter = document.getElementById("expiryFilter");
+    const expiryRows = document.getElementById("expiryRows");
+    const expiryPagination = expiryDialog.querySelector(".pagination");
+    const pageSize = document.getElementById("expiryPageSize");
+    const prevPage = document.getElementById("expiryPrev");
+    const nextPage = document.getElementById("expiryNext");
+    const jumpForm = document.getElementById("expiryJump");
+    const jumpInput = jumpForm.querySelector("input");
+    const startDate = expiryFilter.elements.startDate;
+    const endDate = expiryFilter.elements.endDate;
+    const memberHeading = document.getElementById("expiryMemberHeading");
+    const samplePoints = [72, 12, 1, 62, 64, 16, 54, 65, 20, 36, 84];
+    const sampleNames = ["陈小宁", "吴晓彤"];
+    const periodLabels = { day: "按日", month: "按月", quarter: "按季", year: "按年" };
     let drillPath = [];
+    let appliedPeriod;
+    let expirySamples = [];
+    let filteredSamples = [];
+    let currentPage = 1;
 
     function syncPeriodOptions() {
       const options = {
@@ -142,6 +232,76 @@
         year: ["2026年", "2025年", "2024年", "2023年"]
       };
       periodValue.innerHTML = options[periodType.value].map(value => `<option>${value}</option>`).join("");
+    }
+
+    function capturePeriod() {
+      appliedPeriod = { type: periodType.value, value: periodValue.value };
+    }
+
+    function sampleDates() {
+      const { type, value } = appliedPeriod;
+      const [year, part] = value.match(/\d+/g).map(Number);
+      const lastMonth = { year: 12, quarter: part * 3, month: part }[type];
+      return samplePoints.map((_, index) => {
+        if (type === "day") return value;
+        return new Date(Date.UTC(year, lastMonth, -Math.floor(index / 2))).toISOString().slice(0, 10);
+      });
+    }
+
+    function nameButton(index, label) {
+      return `<button type="button" class="expiry-eye" data-member="${index}" aria-label="${label}" title="${label}" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12c2.3-4 5.6-6 10-6s7.7 2 10 6c-2.3 4-5.6 6-10 6s-7.7-2-10-6Z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M3 21 21 3" class="eye-slash"></path>
+        </svg>
+      </button>`;
+    }
+
+    function renderExpiryRows() {
+      const limit = Number(pageSize.value);
+      const pages = Math.max(1, Math.ceil(filteredSamples.length / limit));
+      const offset = (currentPage - 1) * limit;
+      const visible = filteredSamples.slice(offset, offset + limit);
+      expiryRows.innerHTML = visible.map(({ index, date, points, pointsType }) => {
+        const serial = `${date.replaceAll("-", "")}${String(index + 1).padStart(4, "0")}`;
+        const memberIndex = index % sampleNames.length;
+        const memberId = `MEM-DEMO-000${memberIndex + 1}`;
+        return `<tr>
+          <td><span class="expiry-code" title="TXN-DEMO-${serial}">TXN-DEMO-${serial}</span></td>
+          <td><span class="expiry-code" title="PBT-DEMO-${serial}">PBT-DEMO-${serial}</span></td>
+          <td>${memberId}</td>
+          <td><div class="expiry-member"><span>${sampleNames[memberIndex][0]}**</span>${nameButton(memberIndex, "查看会员名称")}</div></td>
+          <td>${pointsType}</td><td>过期清零</td><td>${points}</td><td>${date}</td><td>${date} 23:59:00</td>
+        </tr>`;
+      }).join("") || '<tr><td class="expiry-empty" colspan="9">暂无过期积分明细</td></tr>';
+      memberHeading.querySelector("button").setAttribute("aria-pressed", "false");
+      document.getElementById("expiryCount").value = filteredSamples.length;
+      document.getElementById("expiryPage").textContent = currentPage;
+      document.getElementById("expiryPageCount").value = pages;
+      prevPage.disabled = currentPage <= 1;
+      nextPage.disabled = currentPage >= pages;
+      jumpInput.value = currentPage;
+      jumpInput.max = pages;
+      jumpInput.disabled = pages === 1;
+      expiryDialog.querySelector(".expiry-scroll").scrollTo(0, 0);
+    }
+
+    function openExpiryDetails(row) {
+      const { scope, pointsType } = row.dataset;
+      document.getElementById("expiryScope").value =
+        `${periodLabels[appliedPeriod.type]} / ${appliedPeriod.value.replace(/年$/, "")} / ${scope}`;
+      document.getElementById("expiryType").value = pointsType;
+      const dates = sampleDates();
+      expirySamples = samplePoints.map((points, index) => ({ index, date: dates[index], points, pointsType }));
+      filteredSamples = expirySamples;
+      currentPage = 1;
+      startDate.value = "";
+      endDate.value = "";
+      endDate.setCustomValidity("");
+      pageSize.value = "10";
+      expiryDialog.showModal();
+      renderExpiryRows();
     }
 
     function renderReport() {
@@ -157,7 +317,7 @@
       reportRows.innerHTML = rows.map(item => {
         const canDrill = isOrg && Array.isArray(item.children) && item.children.length;
         const dimension = canDrill ? `<a class="link drill-link" href="#" data-drill-name="${item.name}">${item.name}</a>` : item.name;
-        return `<tr><td>${dimension}</td><td><span class="badge${item.type === "碳积分" ? " green" : ""}">${item.type}</span></td><td>${item.members}</td><td>${item.points}</td><td><a class="link" href="points-detail.html">详情</a></td></tr>`;
+        return `<tr data-scope="${item.name}" data-points-type="${item.type}"><td>${dimension}</td><td><span class="badge${item.type === "碳积分" ? " green" : ""}">${item.type}</span></td><td>${item.members}</td><td>${item.points}</td><td><button class="link expiry-link" type="button" data-expiry-detail>详情</button></td></tr>`;
       }).join("");
       totalCount.textContent = `共 ${rows.length} 条`;
     }
@@ -225,15 +385,70 @@
     periodType.addEventListener("change", syncPeriodOptions);
     targetSelect.addEventListener("change", syncTarget);
     document.getElementById("searchButton").addEventListener("click", () => {
+      capturePeriod();
       drillPath = [];
       renderReport();
     });
     reportRows.addEventListener("click", event => {
+      const detail = event.target.closest("[data-expiry-detail]");
+      if (detail) {
+        openExpiryDetails(detail.closest("tr"));
+        return;
+      }
       const drillLink = event.target.closest("[data-drill-name]");
       if (!drillLink) return;
       event.preventDefault();
       drillPath = [drillLink.dataset.drillName];
       renderReport();
+    });
+    memberHeading.innerHTML = `<div class="expiry-member"><span>会员名称</span>${nameButton("all", "批量查看会员名称")}</div>`;
+    expiryDialog.addEventListener("click", event => {
+      const button = event.target.closest("[data-member]");
+      if (!button) return;
+      const show = button.getAttribute("aria-pressed") === "false";
+      const buttons = button.dataset.member === "all" ? expiryRows.querySelectorAll("[data-member]") : [button];
+      buttons.forEach(toggle => {
+        const name = sampleNames[toggle.dataset.member];
+        toggle.setAttribute("aria-pressed", String(show));
+        toggle.previousElementSibling.textContent = show ? name : `${name[0]}**`;
+      });
+      const visibleButtons = [...expiryRows.querySelectorAll("[data-member]")];
+      memberHeading.querySelector("button").setAttribute("aria-pressed",
+        String(visibleButtons.length > 0 && visibleButtons.every(toggle => toggle.getAttribute("aria-pressed") === "true")));
+    });
+    expiryFilter.addEventListener("input", () => endDate.setCustomValidity(""));
+    expiryFilter.addEventListener("submit", event => {
+      event.preventDefault();
+      if (startDate.value && endDate.value && startDate.value > endDate.value) {
+        endDate.setCustomValidity("结束日期不得早于开始日期");
+        endDate.reportValidity();
+        return;
+      }
+      filteredSamples = expirySamples.filter(({ date }) =>
+        (!startDate.value || date >= startDate.value) && (!endDate.value || date <= endDate.value));
+      currentPage = 1;
+      renderExpiryRows();
+    });
+    expiryFilter.addEventListener("reset", () => {
+      endDate.setCustomValidity("");
+      filteredSamples = expirySamples;
+      currentPage = 1;
+      renderExpiryRows();
+    });
+    expiryPagination.addEventListener("click", event => {
+      if (event.target === prevPage) currentPage--;
+      else if (event.target === nextPage) currentPage++;
+      else return;
+      renderExpiryRows();
+    });
+    pageSize.addEventListener("change", () => {
+      currentPage = 1;
+      renderExpiryRows();
+    });
+    jumpForm.addEventListener("submit", event => {
+      event.preventDefault();
+      currentPage = jumpInput.valueAsNumber;
+      renderExpiryRows();
     });
     reportContext.addEventListener("click", event => {
       if (!event.target.closest("[data-drill-home]")) return;
@@ -242,6 +457,7 @@
       renderReport();
     });
     syncPeriodOptions();
+    capturePeriod();
     syncTarget();
   </script>
 </body></html>
