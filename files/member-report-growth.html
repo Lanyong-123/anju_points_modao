@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>会员新增/注销报表</title>
   <link rel="stylesheet" href="../resources/style.css">
+  <link rel="stylesheet" href="../resources/report-privacy.css?v=20261215-9">
   <style>
     .chart-wrap { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 14px; margin-bottom: 14px; }
     .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
@@ -94,7 +95,7 @@
       <output class="growth-detail-scope" id="growthDetailScope"></output>
       <div class="growth-detail-scroll" tabindex="0" role="region" aria-label="新增会员明细表">
         <table>
-          <thead><tr><th>会员ID</th><th>会员名称</th><th>手机号</th><th>会员等级</th><th>认证状态</th><th>所属项目</th><th>渠道</th><th>注册时间</th></tr></thead>
+          <thead><tr><th>会员ID</th><th data-private="name">会员名称</th><th data-private="phone">手机号</th><th>会员等级</th><th>认证状态</th><th>所属项目</th><th>渠道</th><th>注册时间</th></tr></thead>
           <tbody id="growthDetailRows"></tbody>
         </table>
       </div>
@@ -102,6 +103,7 @@
     <form class="modal-ft" method="dialog"><button class="btn" autofocus>关闭</button></form>
   </dialog>
 
+  <script src="../resources/report-privacy.js?v=20261215-9"></script>
   <script>
     const data = [
       { period: "2026-06-01", channel: "APP", added: 286, canceled: 12 },
@@ -127,9 +129,9 @@
       "年": "2026年"
     };
     const sampleMembers = [
-      { name: "张**", phonePrefix: "138", level: "V1 初入江湖", status: "已实名", project: "高新安荟邻", time: "09:18:36" },
-      { name: "李**", phonePrefix: "136", level: "V2 小有名气", status: "已实名", project: "高新花园", time: "14:32:08" },
-      { name: "陈**", phonePrefix: "139", level: "V1 初入江湖", status: "未实名", project: "景田安荟邻", time: "16:45:20" }
+      { name: "张小明", phonePrefix: "138", level: "V1 初入江湖", status: "已实名", project: "高新安荟邻", time: "09:18:36" },
+      { name: "李晓安", phonePrefix: "136", level: "V2 小有名气", status: "已实名", project: "高新花园", time: "14:32:08" },
+      { name: "陈小宁", phonePrefix: "139", level: "V1 初入江湖", status: "未实名", project: "景田安荟邻", time: "16:45:20" }
     ];
     const channels = ["APP", "小程序", "公众号", "未知渠道"];
     const dimensionSelect = document.getElementById("dimensionSelect");
@@ -223,9 +225,11 @@
       document.getElementById("growthDetailScope").value = `${appliedRange.join(" ~ ")} · ${channel}`;
       document.getElementById("growthDetailRows").innerHTML = details.map(member => {
         const serial = `DEMO-${member.date.replaceAll("-", "")}-${channels.indexOf(channel) + 1}0${member.index + 1}`;
-        return `<tr><td>${serial}</td><td>${member.name}</td><td>${member.phonePrefix}****${member.suffix}</td><td>${member.level}</td>
+        return `<tr><td>${serial}</td><td data-private="name" data-demo-value="${member.name}">${member.name[0]}**</td>
+          <td data-private="phone" data-demo-value="${member.phonePrefix}0000${member.suffix}">${member.phonePrefix}****${member.suffix}</td><td>${member.level}</td>
           <td>${member.status}</td><td>${member.project}</td><td>${channel}</td><td>${member.date} ${member.time}</td></tr>`;
       }).join("") || '<tr><td class="growth-empty" colspan="8">暂无新增会员记录</td></tr>';
+      refreshReportPrivacy(growthDialog);
       growthDialog.showModal();
       growthDialog.querySelector(".growth-detail-scroll").scrollTo(0, 0);
     }

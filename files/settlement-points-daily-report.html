@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>积分日清报表</title>
   <link rel="stylesheet" href="../resources/style.css?v=20260923-1">
+  <link rel="stylesheet" href="../resources/report-privacy.css?v=20261215-9">
   <style>
     .org-tree-select { position: relative; width: 100%; }
     .org-tree-trigger {
@@ -131,7 +132,7 @@
       </dl>
       <div class="points-detail-scroll" tabindex="0" role="region" aria-label="积分交易明细表">
         <table>
-          <thead><tr><th>交易流水号</th><th>会员ID</th><th>会员名称</th><th>积分类型</th><th>交易类型</th><th>积分变动</th><th>发放组织</th><th>发放项目</th><th>交易时间</th></tr></thead>
+          <thead><tr><th>交易流水号</th><th>会员ID</th><th data-private="name">会员名称</th><th>积分类型</th><th>交易类型</th><th>积分变动</th><th>发放组织</th><th>发放项目</th><th>交易时间</th></tr></thead>
           <tbody id="pointsDetailRows"></tbody>
         </table>
         <template id="pointsDetailEmpty">
@@ -156,6 +157,7 @@
       </div>
     </div>
   </dialog>
+  <script src="../resources/report-privacy.js?v=20261215-9"></script>
   <script>
     const projectTreeData = [{
       name: "广东省",
@@ -237,9 +239,9 @@
       { title: "今日过期积分明细", trade: "过期清零", sign: "−" }
     ];
     const sampleMembers = [
-      { id: "DEMO001", name: "张**", time: "16:42:18" },
-      { id: "DEMO002", name: "李**", time: "13:25:06" },
-      { id: "DEMO003", name: "陈**", time: "09:18:32" }
+      { id: "DEMO001", name: "张小明", time: "16:42:18" },
+      { id: "DEMO002", name: "李晓安", time: "13:25:06" },
+      { id: "DEMO003", name: "陈小宁", time: "09:18:32" }
     ];
     const sampleScopes = [
       ...orgReportData.flatMap(group => [group, ...group.children]),
@@ -274,7 +276,7 @@
         const org = isOrg ? scope : orgReportData[index].name;
         const project = isOrg ? projectReportData[index].name : scope;
         const portion = Math.floor(amount / count) + Number(index < amount % count);
-        return `<tr><td>${transactionPrefix}-0${index + 1}</td><td>${member.id}</td><td>${member.name}</td><td>${pointsType}</td>
+        return `<tr><td>${transactionPrefix}-0${index + 1}</td><td>${member.id}</td><td data-private="name" data-demo-value="${member.name}">${member.name[0]}**</td><td>${pointsType}</td>
           <td>${trade}</td><td>${sign}${portion.toLocaleString("zh-CN")}</td><td>${org}</td><td>${project}</td><td>${appliedDate} ${member.time}</td></tr>`;
       }).join("");
     }
@@ -288,6 +290,7 @@
       document.getElementById("pointsDetailType").textContent = context.pointsType;
       document.getElementById("pointsDetailScope").textContent = context.scope;
       renderDetailRecords(button, context);
+      refreshReportPrivacy(pointsDialog);
       pointsDialog.showModal();
       pointsDialog.querySelector(".points-detail-scroll").scrollLeft = 0;
     }

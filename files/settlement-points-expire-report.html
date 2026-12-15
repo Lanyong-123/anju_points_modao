@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>过期积分统计报表</title>
   <link rel="stylesheet" href="../resources/style.css">
+  <link rel="stylesheet" href="../resources/report-privacy.css?v=20261215-9">
   <style>
     .org-tree-select { position: relative; width: 100%; }
     .org-tree-trigger {
@@ -41,7 +42,7 @@
     .report-context strong { color: var(--ink); }
     .drill-link { display: inline-flex; align-items: center; gap: 5px; }
     .drill-link::after { content: "›"; font-size: 16px; line-height: 1; }
-    .expiry-link, .expiry-eye { border: 0; padding: 0; background: transparent; }
+    .expiry-link { border: 0; padding: 0; background: transparent; }
     .expiry-link { text-decoration: underline; }
     .expiry-dialog {
       width: min(1000px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
@@ -62,10 +63,6 @@
     .expiry-scroll td, .expiry-scroll th { padding: 12px 8px; border-color: #e3e3e3; }
     .expiry-scroll th { position: sticky; top: 0; z-index: 1; background: #f3f6f8; color: inherit; font-size: 13px; }
     .expiry-code { display: block; width: 150px; overflow: hidden; text-overflow: ellipsis; }
-    .expiry-member { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .expiry-eye { display: grid; place-items: center; width: 22px; height: 20px; color: var(--brand); cursor: pointer; }
-    .expiry-eye svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-    .expiry-eye[aria-pressed="true"] .eye-slash { display: none; }
     .expiry-scroll .expiry-empty { text-align: center; color: var(--muted); }
     .expiry-dialog .pagination { padding-top: 24px; color: inherit; }
     .expiry-dialog .pagination :disabled { background: #f3f3f3; border-color: #d8d8d8; color: #999; cursor: not-allowed; }
@@ -128,7 +125,7 @@
       </form>
       <div class="expiry-scroll" tabindex="0" role="region" aria-label="过期积分交易明细表">
         <table>
-          <thead><tr><th>交易流水号</th><th>来源批次号</th><th>会员ID</th><th id="expiryMemberHeading">会员名称</th><th>积分类型</th><th>交易类型</th><th>过期积分</th><th>批次到期时间</th><th>交易时间</th></tr></thead>
+          <thead><tr><th>交易流水号</th><th>来源批次号</th><th>会员ID</th><th data-private="name">会员名称</th><th>积分类型</th><th>交易类型</th><th>过期积分</th><th>批次到期时间</th><th>交易时间</th></tr></thead>
           <tbody id="expiryRows"></tbody>
         </table>
       </div>
@@ -143,6 +140,7 @@
       </div>
     </div>
   </dialog>
+  <script src="../resources/report-privacy.js?v=20261215-9"></script>
   <script>
     const projectTreeData = [{
       name: "广东省",
@@ -214,7 +212,6 @@
     const jumpInput = jumpForm.querySelector("input");
     const startDate = expiryFilter.elements.startDate;
     const endDate = expiryFilter.elements.endDate;
-    const memberHeading = document.getElementById("expiryMemberHeading");
     const samplePoints = [72, 12, 1, 62, 64, 16, 54, 65, 20, 36, 84];
     const sampleNames = ["陈小宁", "吴晓彤"];
     const periodLabels = { day: "按日", month: "按月", quarter: "按季", year: "按年" };
@@ -248,16 +245,6 @@
       });
     }
 
-    function nameButton(index, label) {
-      return `<button type="button" class="expiry-eye" data-member="${index}" aria-label="${label}" title="${label}" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M2 12c2.3-4 5.6-6 10-6s7.7 2 10 6c-2.3 4-5.6 6-10 6s-7.7-2-10-6Z"></path>
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M3 21 21 3" class="eye-slash"></path>
-        </svg>
-      </button>`;
-    }
-
     function renderExpiryRows() {
       const limit = Number(pageSize.value);
       const pages = Math.max(1, Math.ceil(filteredSamples.length / limit));
@@ -271,11 +258,11 @@
           <td><span class="expiry-code" title="TXN-DEMO-${serial}">TXN-DEMO-${serial}</span></td>
           <td><span class="expiry-code" title="PBT-DEMO-${serial}">PBT-DEMO-${serial}</span></td>
           <td>${memberId}</td>
-          <td><div class="expiry-member"><span>${sampleNames[memberIndex][0]}**</span>${nameButton(memberIndex, "查看会员名称")}</div></td>
+          <td data-private="name" data-demo-value="${sampleNames[memberIndex]}">${sampleNames[memberIndex][0]}**</td>
           <td>${pointsType}</td><td>过期清零</td><td>${points}</td><td>${date}</td><td>${date} 23:59:00</td>
         </tr>`;
       }).join("") || '<tr><td class="expiry-empty" colspan="9">暂无过期积分明细</td></tr>';
-      memberHeading.querySelector("button").setAttribute("aria-pressed", "false");
+      refreshReportPrivacy(expiryDialog);
       document.getElementById("expiryCount").value = filteredSamples.length;
       document.getElementById("expiryPage").textContent = currentPage;
       document.getElementById("expiryPageCount").value = pages;
@@ -400,21 +387,6 @@
       event.preventDefault();
       drillPath = [drillLink.dataset.drillName];
       renderReport();
-    });
-    memberHeading.innerHTML = `<div class="expiry-member"><span>会员名称</span>${nameButton("all", "批量查看会员名称")}</div>`;
-    expiryDialog.addEventListener("click", event => {
-      const button = event.target.closest("[data-member]");
-      if (!button) return;
-      const show = button.getAttribute("aria-pressed") === "false";
-      const buttons = button.dataset.member === "all" ? expiryRows.querySelectorAll("[data-member]") : [button];
-      buttons.forEach(toggle => {
-        const name = sampleNames[toggle.dataset.member];
-        toggle.setAttribute("aria-pressed", String(show));
-        toggle.previousElementSibling.textContent = show ? name : `${name[0]}**`;
-      });
-      const visibleButtons = [...expiryRows.querySelectorAll("[data-member]")];
-      memberHeading.querySelector("button").setAttribute("aria-pressed",
-        String(visibleButtons.length > 0 && visibleButtons.every(toggle => toggle.getAttribute("aria-pressed") === "true")));
     });
     expiryFilter.addEventListener("input", () => endDate.setCustomValidity(""));
     expiryFilter.addEventListener("submit", event => {

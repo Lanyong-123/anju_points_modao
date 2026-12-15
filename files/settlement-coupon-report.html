@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>优惠券结算报表</title>
   <link rel="stylesheet" href="../resources/style.css">
+  <link rel="stylesheet" href="../resources/report-privacy.css?v=20261215-9">
   <style>
     .org-tree-select { position: relative; width: 100%; }
     .org-tree-trigger {
@@ -65,13 +66,6 @@
     .writeoff-dialog th { padding-block: 9px; background: #f3f6f8; color: inherit; font-size: 13px; }
     .writeoff-dialog tbody tr:last-child td { border-bottom: 0; }
     .writeoff-dialog .empty-writeoffs { text-align: center; color: var(--muted); }
-    .writeoff-name { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .writeoff-name button {
-      display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
-      border: 0; background: transparent; color: var(--brand); cursor: pointer;
-    }
-    .writeoff-name svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-    .writeoff-name button[aria-pressed="true"] [data-eye-slash] { display: none; }
     .writeoff-dialog .pagination { padding-top: 24px; color: inherit; }
     .writeoff-dialog .pagination[hidden] { display: none; }
     .writeoff-dialog .pagination :disabled {
@@ -121,7 +115,7 @@
       </div>
       <div class="writeoff-scroll" tabindex="0" role="region" aria-label="优惠券核销明细表">
         <table>
-          <thead><tr><th>核销状态</th><th>核销单号</th><th>礼券标题</th><th>会员ID</th><th>会员名称</th><th>消耗积分</th><th>成本（元）</th><th>核销时间</th></tr></thead>
+          <thead><tr><th>核销状态</th><th>核销单号</th><th>礼券标题</th><th>会员ID</th><th data-private="name">会员名称</th><th>消耗积分</th><th>成本（元）</th><th>核销时间</th></tr></thead>
           <tbody id="writeoffRows"></tbody>
         </table>
       </div>
@@ -136,6 +130,7 @@
       </div>
     </div>
   </dialog>
+  <script src="../resources/report-privacy.js?v=20261215-9"></script>
   <script>
     const projectTreeData = [{
       name: "广东省",
@@ -233,19 +228,11 @@
       writeoffRows.innerHTML = samples.length ? samples.map(({ order, title, points }) => `
         <tr>
           <td>已核销</td><td>${order}</td><td>${title}</td><td>M05dec872ad4…</td>
-          <td><div class="writeoff-name">
-            <span>张**</span>
-            <button type="button" data-toggle-name aria-label="查看会员名称" aria-pressed="false" title="查看会员名称">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M2 12c2.3-4 5.6-6 10-6s7.7 2 10 6c-2.3 4-5.6 6-10 6s-7.7-2-10-6Z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-                <path d="M3 21 21 3" data-eye-slash></path>
-              </svg>
-            </button>
-          </div></td>
+          <td data-private="name" data-demo-value="张小明">张**</td>
           <td>${points}</td><td>0.00</td><td>${writeoffDate.replaceAll("-", "/")}</td>
         </tr>`).join("") : '<tr><td class="empty-writeoffs" colspan="8">暂无核销明细</td></tr>';
       writeoffDialog.querySelector(".pagination").hidden = !samples.length;
+      refreshReportPrivacy(writeoffDialog);
       writeoffDialog.showModal();
       writeoffDialog.querySelector(".writeoff-scroll").scrollLeft = 0;
     }
@@ -351,13 +338,6 @@
       event.preventDefault();
       drillPath = [];
       renderReport();
-    });
-    writeoffRows.addEventListener("click", event => {
-      const button = event.target.closest("[data-toggle-name]");
-      if (!button) return;
-      const show = button.getAttribute("aria-pressed") === "false";
-      button.setAttribute("aria-pressed", String(show));
-      button.previousElementSibling.textContent = show ? "张小明" : "张**";
     });
     syncPeriodOptions();
     appliedPeriod = selectedPeriodRange();

@@ -1,0 +1,24 @@
+.report-private-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 86px;
+}
+[data-private="phone"] .report-private-value { min-width: 122px; }
+.report-eye {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--brand);
+  cursor: pointer;
+}
+.report-eye:hover, .report-eye:focus-visible { background: var(--brand-soft); }
+.report-eye:disabled { visibility: hidden; }
+.report-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.report-eye[aria-pressed="true"] .eye-slash { display: none; }

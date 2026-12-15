@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>积分兑分月结报表</title>
   <link rel="stylesheet" href="../resources/style.css">
+  <link rel="stylesheet" href="../resources/report-privacy.css?v=20261215-9">
   <style>
     .org-tree-select { position: relative; width: 100%; }
     .org-tree-trigger {
@@ -41,7 +42,7 @@
     .report-context strong { color: var(--ink); }
     .drill-link { display: inline-flex; align-items: center; gap: 5px; }
     .drill-link::after { content: "›"; font-size: 16px; line-height: 1; }
-    .batch-link, .batch-eye { padding: 0; border: 0; background: transparent; }
+    .batch-link { padding: 0; border: 0; background: transparent; }
     .batch-link { text-decoration: underline; }
     .batch-dialog {
       width: min(1180px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
@@ -60,10 +61,6 @@
     .batch-scroll th, .batch-scroll td { padding: 12px 8px; border-color: #e3e3e3; }
     .batch-scroll th { position: sticky; top: 0; z-index: 1; background: #f3f6f8; color: inherit; font-size: 13px; }
     .batch-code { display: block; width: 132px; overflow: hidden; text-overflow: ellipsis; }
-    .batch-member { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .batch-eye { display: grid; place-items: center; width: 22px; height: 20px; color: var(--brand); cursor: pointer; }
-    .batch-eye svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-    .batch-eye[aria-pressed="true"] .eye-slash { display: none; }
     .batch-dialog .pagination { padding-top: 24px; color: inherit; }
     .batch-dialog .pagination :disabled { background: #f3f3f3; border-color: #d8d8d8; color: #999; }
     .batch-dialog .pagination select { padding-inline: 6px; }
@@ -113,7 +110,7 @@
       </div>
       <div class="batch-scroll" tabindex="0" role="region" aria-label="月结批次详情表">
         <table>
-          <thead><tr><th>来源凭证号</th><th>会员ID</th><th id="batchMemberHeading">会员名称</th><th>业务类型</th><th>本月兑分</th><th>本月成本金额（元）</th><th>过期清零</th><th>发放组织</th><th>发放项目</th></tr></thead>
+          <thead><tr><th>来源凭证号</th><th>会员ID</th><th data-private="name">会员名称</th><th>业务类型</th><th>本月兑分</th><th>本月成本金额（元）</th><th>过期清零</th><th>发放组织</th><th>发放项目</th></tr></thead>
           <tbody id="batchDetailRows"></tbody>
         </table>
       </div>
@@ -128,6 +125,7 @@
       </div>
     </div>
   </dialog>
+  <script src="../resources/report-privacy.js?v=20261215-9"></script>
   <script>
     const projectTreeData = [{
       name: "广东省",
@@ -192,7 +190,6 @@
     const totalCount = document.getElementById("totalCount");
     const batchDialog = document.getElementById("batchDialog");
     const batchRows = document.getElementById("batchDetailRows");
-    const memberHeading = document.getElementById("batchMemberHeading");
     const sampleMembers = [
       { name: "吴晓彤", masked: "吴**", id: "Md7735f2836ff4…" },
       { name: "陈小宁", masked: "陈**", id: "Mc913cdad1835…" },
@@ -210,16 +207,6 @@
     let drillPath = [];
     let appliedMonth = monthInput.value;
     let visibleBatches = [];
-
-    function nameButton(member, label) {
-      return `<button type="button" class="batch-eye" data-member="${member}" aria-label="${label}" title="${label}" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M2 12c2.3-4 5.6-6 10-6s7.7 2 10 6c-2.3 4-5.6 6-10 6s-7.7-2-10-6Z"></path>
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M3 21 21 3" class="eye-slash"></path>
-        </svg>
-      </button>`;
-    }
 
     function openBatchDetails(batch) {
       const [year, month] = batch.month.split("-").map(Number);
@@ -240,12 +227,12 @@
         const { id, masked } = sampleMembers[member];
         return `<tr>
           <td>${voucher}</td><td><span class="batch-code">${id}</span></td>
-          <td><div class="batch-member"><span>${masked}</span>${nameButton(member, "查看会员名称")}</div></td>
+          <td data-private="name" data-demo-value="${sampleMembers[member].name}">${masked}</td>
           <td>${business}</td><td>${exchange}</td><td>${cost}</td><td>${expired}</td><td>${org}</td><td>${project}</td>
         </tr>`;
       }).join("");
       document.getElementById("batchDetailCount").value = entries.length;
-      memberHeading.querySelector("button").setAttribute("aria-pressed", "false");
+      refreshReportPrivacy(batchDialog);
       batchDialog.showModal();
       batchDialog.querySelector(".batch-scroll").scrollTo(0, 0);
     }
@@ -346,21 +333,6 @@
       event.preventDefault();
       drillPath = [drillLink.dataset.drillName];
       renderReport();
-    });
-    memberHeading.innerHTML = `<div class="batch-member"><span>会员名称</span>${nameButton("all", "批量查看会员名称")}</div>`;
-    batchDialog.addEventListener("click", event => {
-      const button = event.target.closest("[data-member]");
-      if (!button) return;
-      const show = button.getAttribute("aria-pressed") === "false";
-      const allButtons = [...batchRows.querySelectorAll("[data-member]")];
-      const buttons = button.dataset.member === "all" ? allButtons : [button];
-      buttons.forEach(toggle => {
-        const { name, masked } = sampleMembers[toggle.dataset.member];
-        toggle.setAttribute("aria-pressed", String(show));
-        toggle.previousElementSibling.textContent = show ? name : masked;
-      });
-      memberHeading.querySelector("button").setAttribute("aria-pressed",
-        String(allButtons.every(toggle => toggle.getAttribute("aria-pressed") === "true")));
     });
     reportContext.addEventListener("click", event => {
       if (!event.target.closest("[data-drill-home]")) return;

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>会员增长分析报表</title>
   <link rel="stylesheet" href="../resources/style.css">
+  <link rel="stylesheet" href="../resources/report-privacy.css?v=20261215-9">
   <style>
     .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
     .chart-wrap { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 14px; }
@@ -110,7 +111,7 @@
     <div class="panel-bd">
       <div class="member-scroll" role="region" tabindex="0" aria-label="会员明细表">
         <table>
-          <thead><tr><th>会员ID</th><th>会员名称</th><th>手机号</th><th>会员等级</th><th>认证状态</th><th>所属项目</th><th>渠道</th><th>注册时间</th></tr></thead>
+          <thead><tr><th>会员ID</th><th data-private="name">会员名称</th><th data-private="phone">手机号</th><th>会员等级</th><th>认证状态</th><th>所属项目</th><th>渠道</th><th>注册时间</th></tr></thead>
           <tbody id="memberRows"></tbody>
         </table>
       </div>
@@ -125,6 +126,7 @@
     </div>
     <form class="modal-ft" method="dialog"><button class="btn" autofocus>关闭</button></form>
   </dialog>
+  <script src="../resources/report-privacy.js?v=20261215-9"></script>
   <script>
     const periods = [
       { period: "2026-01", total: 108440, normal: 44, silver: 28, gold: 22, black: 6, auth: 66.2 },
@@ -208,17 +210,17 @@
     const jumpForm = document.getElementById("memberJump");
     const jumpInput = jumpForm.querySelector("input");
     const members = [
-      ["MEMBER_DEMO_011", "陈***", "138****1054", "普通会员", "未认证", "高新安荟邻项目", "10 10:35:09"],
-      ["MEMBER_DEMO_010", "邱*", "150****8834", "普通会员", "已认证", "-", "09 09:56:42"],
-      ["MEMBER_DEMO_009", "吴**", "173****8481", "银卡会员", "已认证", "-", "08 10:29:52"],
-      ["MEMBER_DEMO_008", "肖*", "176****0473", "钻石会员", "已认证", "-", "07 16:49:11"],
-      ["MEMBER_DEMO_007", "许**", "138****1004", "普通会员", "已认证", "高新安荟邻项目", "06 11:22:27"],
-      ["MEMBER_DEMO_006", "周**", "138****1003", "普通会员", "已认证", "高新安荟邻项目", "06 11:22:22"],
-      ["MEMBER_DEMO_005", "陈**", "138****1001", "普通会员", "已认证", "高新安荟邻项目", "06 09:01:51"],
-      ["MEMBER_DEMO_004", "林**", "138****1002", "普通会员", "已认证", "高新安荟邻项目", "06 09:01:51"],
-      ["MEMBER_DEMO_C", "演****", "199****0003", "普通会员", "未认证", "-", "05 11:00:00"],
-      ["MEMBER_DEMO_B", "演****", "199****0002", "银卡会员", "已认证", "-", "03 10:00:00"],
-      ["MEMBER_DEMO_A", "演****", "199****0001", "普通会员", "已认证", "-", "01 09:00:00"]
+      ["MEMBER_DEMO_011", "陈小安安", "13800001054", "普通会员", "未认证", "高新安荟邻项目", "10 10:35:09"],
+      ["MEMBER_DEMO_010", "邱宁", "15000008834", "普通会员", "已认证", "-", "09 09:56:42"],
+      ["MEMBER_DEMO_009", "吴晓彤", "17300008481", "银卡会员", "已认证", "-", "08 10:29:52"],
+      ["MEMBER_DEMO_008", "肖宁", "17600000473", "钻石会员", "已认证", "-", "07 16:49:11"],
+      ["MEMBER_DEMO_007", "许子文", "13800001004", "普通会员", "已认证", "高新安荟邻项目", "06 11:22:27"],
+      ["MEMBER_DEMO_006", "周雨桐", "13800001003", "普通会员", "已认证", "高新安荟邻项目", "06 11:22:22"],
+      ["MEMBER_DEMO_005", "陈小宁", "13800001001", "普通会员", "已认证", "高新安荟邻项目", "06 09:01:51"],
+      ["MEMBER_DEMO_004", "林晓安", "13800001002", "普通会员", "已认证", "高新安荟邻项目", "06 09:01:51"],
+      ["MEMBER_DEMO_C", "演示会员丙", "19900000003", "普通会员", "未认证", "-", "05 11:00:00"],
+      ["MEMBER_DEMO_B", "演示会员乙", "19900000002", "银卡会员", "已认证", "-", "03 10:00:00"],
+      ["MEMBER_DEMO_A", "演示会员甲", "19900000001", "普通会员", "已认证", "-", "01 09:00:00"]
     ];
     let memberPeriod;
     let currentPage = 1;
@@ -230,9 +232,11 @@
       const start = (currentPage - 1) * limit;
       document.getElementById("memberRows").innerHTML = members.slice(start, start + limit).map(member => {
         const [id, name, phone, level, status, project, registered] = member;
-        return `<tr><td>${id}</td><td>${name}</td><td>${phone}</td><td>${level}</td>
+        return `<tr><td>${id}</td><td data-private="name" data-demo-value="${name}">${name[0] + "*".repeat(name.length - 1)}</td>
+          <td data-private="phone" data-demo-value="${phone}">${phone.slice(0, 3)}****${phone.slice(-4)}</td><td>${level}</td>
           <td>${status}</td><td>${project}</td><td>未知渠道</td><td>${memberPeriod}-${registered}</td></tr>`;
       }).join("");
+      refreshReportPrivacy(memberDialog);
       document.getElementById("memberCount").textContent = `共 ${members.length} 条`;
       document.getElementById("memberPrev").disabled = currentPage === 1;
       document.getElementById("memberNext").disabled = currentPage === pages;
