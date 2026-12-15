@@ -263,7 +263,7 @@
       reportRows.innerHTML = rows.map(item => {
         const canDrill = isOrg && Array.isArray(item.children) && item.children.length;
         const dimension = canDrill ? `<a class="link drill-link" href="#" data-drill-name="${item.name}">${item.name}</a>` : item.name;
-        return `<tr><td>${dimension}</td><td>${item.points}</td><td>${item.amount}</td><td><button class="link trade-link" type="button" data-open-writeoff>交易单</button></td></tr>`;
+        return `<tr><td>${dimension}</td><td>${item.points}</td><td>${item.amount}</td><td><button class="link trade-link" type="button" data-open-writeoff>详情</button></td></tr>`;
       }).join("");
       totalCount.textContent = `共 ${rows.length} 条`;
     }
