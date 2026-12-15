@@ -16,14 +16,32 @@
     .net-dot { background: #2f9b6b; }
     .trend-area { height: 260px; display: grid; grid-template-columns: 54px 1fr; gap: 10px; }
     .axis-y { display: grid; grid-template-rows: repeat(5, 1fr); color: var(--muted); font-size: 11px; text-align: right; padding-right: 6px; }
-    .bars { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px; align-items: end; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 14px 28px; background: linear-gradient(to top, rgba(224,233,242,.72) 1px, transparent 1px) 0 14px / 100% 20%; }
+    .bars { display: grid; grid-template-columns: repeat(var(--bar-count, 1), minmax(0, 1fr)); gap: 14px; align-items: end; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 14px 5px; background: linear-gradient(to top, rgba(224,233,242,.72) 1px, transparent 1px) 0 14px / 100% 20%; }
+    .trend-point { display: grid; gap: 5px; }
     .bar-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-items: end; height: 190px; }
-    .bar { border-radius: 5px 5px 0 0; min-height: 8px; }
+    .bar { border-radius: 5px 5px 0 0; }
     .bar.new { background: #2f6fbd; }
     .bar.cancel { background: #c61f32; }
     .bar.net { background: #2f9b6b; }
-    .x-label { position: absolute; bottom: 7px; transform: translateX(-50%); color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .x-label { color: var(--muted); text-align: center; font-size: 11px; white-space: nowrap; }
     .channel-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 58px; height: 24px; border-radius: 999px; background: #eef4fb; color: #123152; font-weight: 800; font-size: 12px; }
+    .growth-detail-link { padding: 0; border: 0; background: transparent; text-decoration: underline; }
+    .growth-dialog {
+      width: min(1180px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px);
+      padding: 0; border: 0; border-radius: 4px; background: #fff; color: #262626;
+    }
+    .growth-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+    .growth-dialog .panel-hd { min-height: 56px; padding: 12px 16px; border-color: #d8d8d8; }
+    .growth-dialog .panel-hd h3 { color: inherit; font-size: 16px; }
+    .growth-dialog .panel-bd { padding: 16px; }
+    .growth-dialog .modal-ft { border-top: 1px solid #d8d8d8; padding: 12px 16px; }
+    .growth-close-icon { border: 0; padding: 0 2px; background: transparent; color: #666; font-size: 24px; cursor: pointer; }
+    .growth-detail-scope { display: block; margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+    .growth-detail-scroll { max-height: min(340px, 44vh); overflow: auto; border-bottom: 1px solid #e3e3e3; }
+    .growth-detail-scroll table { min-width: 960px; font-size: 14px; }
+    .growth-detail-scroll th, .growth-detail-scroll td { padding: 12px; border-color: #e3e3e3; }
+    .growth-detail-scroll th { position: sticky; top: 0; background: #f3f6f8; color: inherit; font-size: 13px; }
+    .growth-detail-scroll .growth-empty { text-align: center; color: var(--muted); }
     @media (max-width: 1100px) {
       .trend-area { grid-template-columns: 1fr; }
       .axis-y { display: none; }
@@ -34,8 +52,8 @@
   <div class="page">
     <div class="filter">
       <div class="field"><label>统计周期</label><select id="dimensionSelect"><option selected>日</option><option>月</option><option>季</option><option>年</option></select></div>
-      <div class="field"><label>统计时间</label><input id="periodInput" value="2026-06-01 至 2026-06-30"></div>
-      <div class="field"><label>渠道</label><select id="channelSelect"><option>全部渠道</option><option>APP</option><option>小程序</option><option>公众号</option></select></div>
+      <div class="field"><label for="periodInput">统计时间</label><input id="periodInput" value="2026-12-01 至 2026-12-15"></div>
+      <div class="field"><label for="channelSelect">渠道</label><select id="channelSelect"><option>全部渠道</option><option>APP</option><option>小程序</option><option>公众号</option><option>未知渠道</option></select></div>
       <button class="btn primary" id="queryBtn">查询</button>
       <button class="btn" id="resetBtn">重置</button>
     </div>
@@ -46,7 +64,7 @@
         <div class="legend"><span><i class="new-dot"></i>新增数量</span><span><i class="cancel-dot"></i>注销数量</span><span><i class="net-dot"></i>净增数量</span></div>
       </div>
       <div class="trend-area">
-        <div class="axis-y"><span>2,000</span><span>1,500</span><span>1,000</span><span>500</span><span>0</span></div>
+        <div class="axis-y" id="trendAxis"></div>
         <div class="bars" id="trendBars"></div>
       </div>
     </div>
@@ -63,111 +81,168 @@
           </thead>
           <tbody id="reportRows"></tbody>
         </table>
-        <div class="pagination"><span>共 9 条</span><span>每页</span><select><option selected>20 条</option></select><button class="page-btn active">1</button></div>
+        <div class="pagination"><span id="reportCount"></span><span>每页</span><select><option selected>20 条</option></select><button class="page-btn active">1</button></div>
       </div>
     </div>
   </div>
+  <dialog class="growth-dialog" id="growthDialog" aria-labelledby="growthTitle">
+    <form class="panel-hd" method="dialog">
+      <h3 id="growthTitle">新增会员明细</h3>
+      <button class="growth-close-icon" aria-label="关闭弹框">×</button>
+    </form>
+    <div class="panel-bd">
+      <output class="growth-detail-scope" id="growthDetailScope"></output>
+      <div class="growth-detail-scroll" tabindex="0" role="region" aria-label="新增会员明细表">
+        <table>
+          <thead><tr><th>会员ID</th><th>会员名称</th><th>手机号</th><th>会员等级</th><th>认证状态</th><th>所属项目</th><th>渠道</th><th>注册时间</th></tr></thead>
+          <tbody id="growthDetailRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <form class="modal-ft" method="dialog"><button class="btn" autofocus>关闭</button></form>
+  </dialog>
 
   <script>
     const data = [
-      { period: "2026-06-01", dimension: "日", channel: "APP", added: 286, canceled: 12 },
-      { period: "2026-06-01", dimension: "日", channel: "小程序", added: 468, canceled: 18 },
-      { period: "2026-06-01", dimension: "日", channel: "公众号", added: 166, canceled: 6 },
-      { period: "2026-06-05", dimension: "日", channel: "APP", added: 352, canceled: 16 },
-      { period: "2026-06-05", dimension: "日", channel: "小程序", added: 624, canceled: 19 },
-      { period: "2026-06-05", dimension: "日", channel: "公众号", added: 204, canceled: 7 },
-      { period: "2026-06-10", dimension: "日", channel: "APP", added: 426, canceled: 18 },
-      { period: "2026-06-10", dimension: "日", channel: "小程序", added: 782, canceled: 28 },
-      { period: "2026-06-10", dimension: "日", channel: "公众号", added: 222, canceled: 9 }
+      { period: "2026-06-01", channel: "APP", added: 286, canceled: 12 },
+      { period: "2026-06-01", channel: "小程序", added: 468, canceled: 18 },
+      { period: "2026-06-01", channel: "公众号", added: 166, canceled: 6 },
+      { period: "2026-06-05", channel: "APP", added: 352, canceled: 16 },
+      { period: "2026-06-05", channel: "小程序", added: 624, canceled: 19 },
+      { period: "2026-06-05", channel: "公众号", added: 204, canceled: 7 },
+      { period: "2026-06-10", channel: "APP", added: 426, canceled: 18 },
+      { period: "2026-06-10", channel: "小程序", added: 782, canceled: 28 },
+      { period: "2026-06-10", channel: "公众号", added: 222, canceled: 9 },
+      { period: "2026-12-03", channel: "APP", added: 2, canceled: 0 },
+      { period: "2026-12-05", channel: "小程序", added: 2, canceled: 0 },
+      { period: "2026-12-08", channel: "公众号", added: 1, canceled: 0 },
+      { period: "2026-12-10", channel: "APP", added: 1, canceled: 0 },
+      { period: "2026-12-14", channel: "未知渠道", added: 1, canceled: 0 }
     ];
-    const trend = [
-      { label: "06-01", added: 920, canceled: 36 },
-      { label: "06-05", added: 1180, canceled: 42 },
-      { label: "06-10", added: 1430, canceled: 55 },
-      { label: "06-15", added: 1210, canceled: 48 },
-      { label: "06-20", added: 1560, canceled: 62 },
-      { label: "06-25", added: 1320, canceled: 51 },
-      { label: "06-30", added: 806, canceled: 32 }
+
+    const defaultPeriods = {
+      "日": "2026-12-01 至 2026-12-15",
+      "月": "2026-01 至 2026-12",
+      "季": "2026年第1季度 至 2026年第4季度",
+      "年": "2026年"
+    };
+    const sampleMembers = [
+      { name: "张**", phonePrefix: "138", level: "V1 初入江湖", status: "已实名", project: "高新安荟邻", time: "09:18:36" },
+      { name: "李**", phonePrefix: "136", level: "V2 小有名气", status: "已实名", project: "高新花园", time: "14:32:08" },
+      { name: "陈**", phonePrefix: "139", level: "V1 初入江湖", status: "未实名", project: "景田安荟邻", time: "16:45:20" }
     ];
+    const channels = ["APP", "小程序", "公众号", "未知渠道"];
+    const dimensionSelect = document.getElementById("dimensionSelect");
+    const periodInput = document.getElementById("periodInput");
+    const channelSelect = document.getElementById("channelSelect");
+    const reportRows = document.getElementById("reportRows");
+    const growthDialog = document.getElementById("growthDialog");
+    let appliedRange = [];
+    let visibleData = [];
 
     function format(num) {
       return num.toLocaleString("zh-CN");
     }
 
-    const periodByDimension = {
-      "日": "2026-06-01 至 2026-06-30",
-      "月": "2026-01 至 2026-06",
-      "季": "2026年第1季度 至 2026年第2季度",
-      "年": "2026年"
-    };
-
     function syncPeriodInput() {
-      const dimension = document.getElementById("dimensionSelect").value;
-      document.getElementById("periodInput").value = periodByDimension[dimension] || periodByDimension["日"];
+      periodInput.value = defaultPeriods[dimensionSelect.value];
+    }
+
+    function dateEdge(token, end) {
+      const [year, part, day] = token.match(/\d+/g).map(Number);
+      if (day) return token;
+      const month = token.includes("季度") ? part * 3 - (end ? 0 : 2) : part ?? (end ? 12 : 1);
+      const date = end ? Date.UTC(year, month, 0) : Date.UTC(year, month - 1, 1);
+      return new Date(date).toISOString().slice(0, 10);
     }
 
     function renderBars() {
-      const max = 1700;
+      const byDate = new Map();
+      visibleData.forEach(item => {
+        const totals = byDate.get(item.period) || { added: 0, canceled: 0 };
+        totals.added += item.added;
+        totals.canceled += item.canceled;
+        byDate.set(item.period, totals);
+      });
       const bars = document.getElementById("trendBars");
-      bars.innerHTML = trend.map((item, index) => {
+      const trend = [...byDate].sort(([left], [right]) => left.localeCompare(right));
+      const step = Math.max(1, Math.ceil(Math.max(0, ...trend.map(([, item]) => item.added)) / 4));
+      const axis = document.getElementById("trendAxis");
+      axis.innerHTML = [4, 3, 2, 1, 0].map(value => `<span>${format(value * step)}</span>`).join("");
+      bars.style.setProperty("--bar-count", Math.max(trend.length, 1));
+      bars.innerHTML = trend.map(([date, item]) => {
         const net = item.added - item.canceled;
-        const left = ((index + .5) / trend.length) * 100;
+        const max = step * 4;
         return `
-          <div class="bar-group">
-            <div class="bar new" title="新增 ${format(item.added)}" style="height:${item.added / max * 190}px"></div>
-            <div class="bar cancel" title="注销 ${format(item.canceled)}" style="height:${Math.max(item.canceled / max * 190, 8)}px"></div>
-            <div class="bar net" title="净增 ${format(net)}" style="height:${net / max * 190}px"></div>
-          </div>
-          <span class="x-label" style="left:${left}%">${item.label}</span>
-        `;
+          <div class="trend-point">
+            <div class="bar-group">
+              <div class="bar new" title="新增 ${format(item.added)}" style="height:${item.added / max * 190}px"></div>
+              <div class="bar cancel" title="注销 ${format(item.canceled)}" style="height:${item.canceled / max * 190}px"></div>
+              <div class="bar net" title="净增 ${format(net)}" style="height:${Math.max(net, 0) / max * 190}px"></div>
+            </div>
+            <span class="x-label">${date.slice(5)}</span>
+          </div>`;
       }).join("");
     }
 
     function renderRows() {
-      const rows = document.getElementById("reportRows");
-      rows.innerHTML = data.map(item => {
-        const net = item.added - item.canceled;
+      const visibleChannels = channelSelect.value === "全部渠道" ? channels : [channelSelect.value];
+      reportRows.innerHTML = visibleChannels.map(channel => {
+        const items = visibleData.filter(item => item.channel === channel);
+        const added = items.reduce((sum, item) => sum + item.added, 0);
+        const canceled = items.reduce((sum, item) => sum + item.canceled, 0);
         return `
           <tr>
-            <td><span class="channel-pill">${item.channel}</span></td>
-            <td>${format(item.added)}</td>
-            <td>${format(item.canceled)}</td>
-            <td>${format(net)}</td>
-            <td><a class="link" href="member-info.html" data-member-info>查看明细</a></td>
-          </tr>
-        `;
+            <td><span class="channel-pill">${channel}</span></td>
+            <td>${format(added)}</td>
+            <td>${format(canceled)}</td>
+            <td>${format(added - canceled)}</td>
+            <td><button class="link growth-detail-link" type="button" data-member-channel="${channel}">详情</button></td>
+          </tr>`;
       }).join("");
+      document.getElementById("reportCount").textContent = `共 ${visibleChannels.length} 条`;
     }
 
-    document.getElementById("reportRows").addEventListener("click", event => {
-      const link = event.target.closest("[data-member-info]");
-      if (!link) return;
-      event.preventDefault();
-      try {
-        if (window.parent && window.parent !== window && typeof window.parent.openTab === "function") {
-          window.parent.openTab({ title: "会员信息管理", url: "files/member-info.html" });
-          return;
-        }
-      } catch (error) {
-        // 本地 file 方式预览时可能无法访问父页面方法，退回到当前 iframe 跳转。
-      }
-      window.location.href = "member-info.html";
-    });
-
-    document.getElementById("queryBtn").addEventListener("click", () => {
+    function runQuery() {
+      const tokens = periodInput.value.match(/\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}年第[1-4]季度|\d{4}年/g);
+      if (!tokens) return;
+      appliedRange = [dateEdge(tokens[0], false), dateEdge(tokens.at(-1), true)];
+      const [start, end] = appliedRange;
+      visibleData = data.filter(item => item.period >= start && item.period <= end &&
+        (channelSelect.value === "全部渠道" || item.channel === channelSelect.value));
       renderRows();
       renderBars();
+    }
+
+    function openGrowthDetail(channel) {
+      const details = visibleData.filter(item => item.channel === channel).flatMap(item =>
+        sampleMembers.slice(0, item.added).map((member, index) => {
+          const number = data.indexOf(item) * sampleMembers.length + index + 1;
+          return { ...member, date: item.period, index, suffix: String(number).padStart(4, "0") };
+        }));
+      document.getElementById("growthDetailScope").value = `${appliedRange.join(" ~ ")} · ${channel}`;
+      document.getElementById("growthDetailRows").innerHTML = details.map(member => {
+        const serial = `DEMO-${member.date.replaceAll("-", "")}-${channels.indexOf(channel) + 1}0${member.index + 1}`;
+        return `<tr><td>${serial}</td><td>${member.name}</td><td>${member.phonePrefix}****${member.suffix}</td><td>${member.level}</td>
+          <td>${member.status}</td><td>${member.project}</td><td>${channel}</td><td>${member.date} ${member.time}</td></tr>`;
+      }).join("") || '<tr><td class="growth-empty" colspan="8">暂无新增会员记录</td></tr>';
+      growthDialog.showModal();
+      growthDialog.querySelector(".growth-detail-scroll").scrollTo(0, 0);
+    }
+
+    reportRows.addEventListener("click", event => {
+      const button = event.target.closest("[data-member-channel]");
+      if (button) openGrowthDetail(button.dataset.memberChannel);
     });
-    document.getElementById("dimensionSelect").addEventListener("change", syncPeriodInput);
+    document.getElementById("queryBtn").addEventListener("click", runQuery);
+    dimensionSelect.addEventListener("change", syncPeriodInput);
     document.getElementById("resetBtn").addEventListener("click", () => {
-      document.getElementById("dimensionSelect").value = "日";
+      dimensionSelect.value = "日";
+      channelSelect.value = "全部渠道";
       syncPeriodInput();
-      document.getElementById("channelSelect").value = "全部渠道";
-      renderRows();
+      runQuery();
     });
-    syncPeriodInput();
-    renderRows();
-    renderBars();
+    runQuery();
   </script>
 </body>
 </html>
