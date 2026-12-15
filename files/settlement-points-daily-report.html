@@ -62,7 +62,8 @@
     }
     .points-detail-scroll table { min-width: 1050px; }
     .points-detail-scroll th { padding: 13px 8px; background: #f3f6f8; color: inherit; border-color: #e3e3e3; }
-    .points-detail-scroll td { padding: 0; border: 0; background: #f8f8f8; }
+    .points-detail-scroll td { padding: 12px 8px; border-color: #e3e3e3; }
+    .points-detail-scroll td:has(.points-detail-empty) { padding: 0; border: 0; background: #f8f8f8; }
     .points-detail-empty {
       position: sticky; left: 0; width: 100cqw; min-height: 152px;
       display: grid; justify-items: center; align-content: center; gap: 8px; color: #767676;
@@ -72,6 +73,7 @@
     .points-dialog .pagination :disabled { background: #f3f3f3; border-color: #d8d8d8; color: #999; }
     .points-dialog .pagination select { padding-inline: 6px; }
     .points-dialog .pagination input { width: 64px; }
+    .points-page-jump { display: inline-flex; align-items: center; gap: 8px; }
     @media (max-width: 620px) {
       .points-detail-meta { grid-template-columns: 1fr; }
     }
@@ -130,23 +132,27 @@
       <div class="points-detail-scroll" tabindex="0" role="region" aria-label="积分交易明细表">
         <table>
           <thead><tr><th>交易流水号</th><th>会员ID</th><th>会员名称</th><th>积分类型</th><th>交易类型</th><th>积分变动</th><th>发放组织</th><th>发放项目</th><th>交易时间</th></tr></thead>
-          <tbody><tr><td colspan="9">
+          <tbody id="pointsDetailRows"></tbody>
+        </table>
+        <template id="pointsDetailEmpty">
+          <tr><td colspan="9">
             <div class="points-detail-empty">
               <svg viewBox="0 0 54 44" aria-hidden="true">
                 <path d="M5 18 16 5h22l11 13v18a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V18h10l3 6h18l3-6h10"></path>
               </svg>
               <span>暂无数据</span>
             </div>
-          </td></tr></tbody>
-        </table>
+          </td></tr>
+        </template>
       </div>
       <div class="pagination" aria-label="积分交易明细分页">
-        <span>总记录：0</span>
+        <span id="pointsDetailCount"></span>
         <button class="page-btn" type="button" disabled>上一页</button>
         <button class="page-btn active" type="button" aria-current="page">1</button>
         <button class="page-btn" type="button" disabled>下一页</button>
         <select aria-label="每页条数"><option>10 条/页</option></select>
-        <span>共 1 页</span><span>跳至</span><input value="1" aria-label="跳至页码" disabled><span>页</span>
+        <span>共 1 页</span>
+        <span class="points-page-jump">跳至<input value="1" aria-label="跳至页码" disabled>页</span>
       </div>
     </div>
   </dialog>
@@ -224,12 +230,21 @@
     const totalCount = document.getElementById("totalCount");
     const pointsDialog = document.getElementById("pointsDialog");
     const metricDetails = [
-      { title: "当日发分明细", trade: "新增" },
-      { title: "当日兑分明细", trade: "消耗" },
-      { title: "今日冻结积分明细", trade: "冻结" },
-      { title: "今日解冻积分明细", trade: "解冻" },
-      { title: "今日过期积分明细", trade: "过期清零" }
+      { title: "当日发分明细", trade: "新增", sign: "+" },
+      { title: "当日兑分明细", trade: "消耗", sign: "−" },
+      { title: "今日冻结积分明细", trade: "冻结", sign: "−" },
+      { title: "今日解冻积分明细", trade: "解冻", sign: "+" },
+      { title: "今日过期积分明细", trade: "过期清零", sign: "−" }
     ];
+    const sampleMembers = [
+      { id: "DEMO001", name: "张**", time: "16:42:18" },
+      { id: "DEMO002", name: "李**", time: "13:25:06" },
+      { id: "DEMO003", name: "陈**", time: "09:18:32" }
+    ];
+    const sampleScopes = [
+      ...orgReportData.flatMap(group => [group, ...group.children]),
+      ...projectReportData
+    ].map(item => item.name);
     let appliedDate = settlementDate.value;
     let drillPath = [];
 
@@ -240,14 +255,39 @@
       }).join("");
     }
 
+    function renderDetailRecords(button, { scope, pointsType }) {
+      const metricIndex = Number(button.dataset.metric);
+      const { trade, sign } = metricDetails[metricIndex];
+      const amount = Number(button.textContent.replaceAll(",", ""));
+      const count = Math.min(amount, sampleMembers.length);
+      const rows = document.getElementById("pointsDetailRows");
+      const countLabel = document.getElementById("pointsDetailCount");
+      countLabel.textContent = count ? `示例记录：${count}` : "总记录：0";
+      if (!count) {
+        rows.replaceChildren(document.getElementById("pointsDetailEmpty").content.cloneNode(true));
+        return;
+      }
+
+      const isOrg = targetSelect.value === "org";
+      const transactionPrefix = `DEMO-${appliedDate.replaceAll("-", "")}-${sampleScopes.indexOf(scope) + 1}${metricIndex + 1}`;
+      rows.innerHTML = sampleMembers.slice(0, count).map((member, index) => {
+        const org = isOrg ? scope : orgReportData[index].name;
+        const project = isOrg ? projectReportData[index].name : scope;
+        const portion = Math.floor(amount / count) + Number(index < amount % count);
+        return `<tr><td>${transactionPrefix}-0${index + 1}</td><td>${member.id}</td><td>${member.name}</td><td>${pointsType}</td>
+          <td>${trade}</td><td>${sign}${portion.toLocaleString("zh-CN")}</td><td>${org}</td><td>${project}</td><td>${appliedDate} ${member.time}</td></tr>`;
+      }).join("");
+    }
+
     function openPointsDetail(button) {
-      const row = button.closest("tr");
+      const context = button.closest("tr").dataset;
       const { title, trade } = metricDetails[button.dataset.metric];
       document.getElementById("pointsDetailTitle").textContent = title;
       document.getElementById("pointsDetailTrade").textContent = trade;
       document.getElementById("pointsDetailDate").textContent = appliedDate;
-      document.getElementById("pointsDetailType").textContent = row.dataset.pointsType;
-      document.getElementById("pointsDetailScope").textContent = row.dataset.scope;
+      document.getElementById("pointsDetailType").textContent = context.pointsType;
+      document.getElementById("pointsDetailScope").textContent = context.scope;
+      renderDetailRecords(button, context);
       pointsDialog.showModal();
       pointsDialog.querySelector(".points-detail-scroll").scrollLeft = 0;
     }
